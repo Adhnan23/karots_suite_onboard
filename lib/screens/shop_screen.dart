@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../shelf/weigh_link.dart';
 import '../data/backup.dart';
 import '../data/models.dart';
 import '../flavor.dart';
@@ -72,6 +73,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   child: Text(p.name, style: TextStyle(color: c.mutedForeground)),
                 ),
               ),
+            IconButton(tooltip: 'Weigh & print', icon: const Icon(Icons.scale_outlined), onPressed: () => openWeigh(context, s.address)),
             IconButton(tooltip: 'Lock', icon: const Icon(Icons.lock_outline_rounded), onPressed: app.lockNow),
           ] else ...[
             IconButton(
