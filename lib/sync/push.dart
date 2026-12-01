@@ -121,7 +121,7 @@ String shopDefaultUnit(Shop s) {
 CatalogProduct newShopProduct(Shop s, {String name = '', String barcode = ''}) => CatalogProduct(name: name, barcode: barcode, unit: shopDefaultUnit(s));
 
 /// The shop's id for the unit (by abbreviation); one it hasn't got is made there.
-Future<int> _unitId(SuiteClient c, Db db, Shop s, String unit) async {
+Future<int> unitIdFor(SuiteClient c, Db db, Shop s, String unit) async {
   final units = [for (final u in (s.snapshot['units'] as List? ?? [])) u as Map];
   final want = unit.trim().isEmpty ? 'pcs' : unit.trim();
   final hit = units.where((u) => '${u['abbreviation']}'.toLowerCase() == want.toLowerCase()).firstOrNull;
@@ -154,7 +154,7 @@ Future<Map<String, Object?>> productBody(Db db, SuiteClient c, Shop s, Draft d, 
     'nameLocal': p.nameLocal,
     'barcode': p.barcode,
     'categoryId': await c.categoryPath(p.category.trim().isEmpty ? 'Uncategorized' : p.category),
-    'unitId': await _unitId(c, db, s, p.unit),
+    'unitId': await unitIdFor(c, db, s, p.unit),
     'costPrice': p.cost,
     'sellingPrice': p.selling,
     'wholesalePrice': p.wholesale,

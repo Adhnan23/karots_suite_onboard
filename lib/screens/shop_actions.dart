@@ -4,6 +4,7 @@ import '../flavor.dart';
 
 import 'alternatives_screen.dart';
 import 'export_screen.dart';
+import 'family_screen.dart';
 import 'quick_add_screen.dart';
 import 'identify_sheet.dart';
 import 'shop_product_editor.dart';
@@ -20,6 +21,7 @@ void registerShopActions() {
   shopActions.addAll([
     (icon: Icons.bolt_rounded, label: 'Quick add: scan, price, quantity', needsConnection: false, open: (c, s) => _go(c, QuickAddScreen(shop: s))),
     (icon: Icons.add_box_outlined, label: 'New product', needsConnection: false, open: (c, s) => _go(c, ShopProductEditor.newProduct(s))),
+    (icon: Icons.style_outlined, label: 'New family: sizes, colours, models', needsConnection: true, open: (c, s) => _go(c, FamilyScreen(shop: s))),
     (icon: Icons.list_alt_rounded, label: 'Products in this shop', needsConnection: false, open: (c, s) => _go(c, ShopProductsScreen(shop: s))),
     (icon: Icons.local_shipping_outlined, label: 'Suppliers in this shop', needsConnection: false, open: (c, s) => _go(c, ShopSuppliersScreen(shop: s))),
     (icon: Icons.cloud_upload_outlined, label: 'Waiting to push', needsConnection: false, open: (c, s) => _go(c, PendingScreen(shop: s))),

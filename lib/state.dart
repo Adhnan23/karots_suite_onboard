@@ -74,6 +74,13 @@ class AppState extends ChangeNotifier {
 
   SuiteClient? session(Shop s) => _sessions[s.uid];
 
+  /// Tests: a shop counts as connected through this client (no sign-in, no pull).
+  @visibleForTesting
+  void useSession(Shop s, SuiteClient c) {
+    _sessions[s.uid] = c;
+    notifyListeners();
+  }
+
   /// The one copy of a connected shop that its background pull keeps fresh; pages
   /// opened for it use this, so a save never puts back an older copy.
   Shop live(Shop s) => _live[s.uid] ?? s;

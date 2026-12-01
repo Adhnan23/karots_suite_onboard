@@ -10,6 +10,7 @@ import '../input/price_fields.dart';
 import '../state.dart';
 import '../sync/push.dart';
 import '../sync/quick.dart';
+import '../sync/families.dart';
 import '../theme/tokens.dart';
 import '../ui/kit.dart';
 import 'shop_product_editor.dart';
@@ -46,7 +47,41 @@ class _QuickAddScreenState extends State<QuickAddScreen> {
     }();
   }
 
-  void search() => setState(() => found = quickFind(all, mine, q.text));
+  void search() {
+    // A family's own barcode (one code for every size or colour): which one? (VAR-9)
+    final fam = familyByBarcode(s, q.text);
+    if (fam != null) {
+      pickVariant(fam);
+      return;
+    }
+    setState(() => found = quickFind(all, mine, q.text));
+  }
+
+  Future<void> pickVariant(Map fam) async {
+    final rows = {for (final r in mine) r['remote_id']: r};
+    final r = await showModalBottomSheet<Map<String, Object?>>(
+      context: context,
+      showDragHandle: true,
+      builder: (x) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              title: Text('Which ${fam['name']}?', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            for (final v in (fam['variants'] as List? ?? const []))
+              if (rows[(v as Map)['productId']] case final row?)
+                ListTile(
+                  title: Text((v['values'] as List? ?? const []).join(' · ')),
+                  trailing: Text('${v['stock'] ?? ''} left'),
+                  onTap: () => Navigator.pop(x, row),
+                ),
+          ],
+        ),
+      ),
+    );
+    if (r != null && mounted) await openExisting(r);
+  }
 
   void next() {
     q.clear();

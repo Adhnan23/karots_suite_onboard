@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'families.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/backup.dart';
@@ -37,6 +39,7 @@ Future<PullResult> pull(Db db, SuiteClient c, Shop shop, {ValueNotifier<SyncStep
     'fields': fields,
     'alternatives': has('alternatives') && !isShelf ? await c.alternatives() : [], // Shelf has no Alternatives
     'ai': has('aicatalog') ? await c.aiSettings() : {},
+    'families': await readFamilies(c), // sizes / colours (VAR-24); none from an older Suite
   };
 
   step?.value = (text: 'Reading products', part: null);

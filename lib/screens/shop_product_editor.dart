@@ -18,6 +18,8 @@ import '../sync/variant.dart';
 import 'lots_section.dart';
 import 'product_form.dart';
 import 'stock_editor.dart';
+import 'family_screen.dart';
+import '../sync/families.dart';
 
 /// Hooks other screens add to the editor's header (AI Identify): given the form.
 final editorTools = <Widget Function(BuildContext, Shop, GlobalKey<ProductFormState>)>[];
@@ -65,6 +67,76 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
   late bool restored = widget.restored;
   Shop get s => widget.shop;
   bool get isNew => d.remoteId == 0;
+
+  /// The family this product is a variant of (VAR-24), from the shop's last pull.
+  ({Map family, Map variant})? get fam => isNew ? null : variantOf(s, d.remoteId);
+
+  Future<void> _editFamily(Map f) async {
+    if (!AppScope.of(context).connected(s)) return toast(context, 'Connect to ${s.name} first', error: true);
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FamilyScreen(shop: s, family: f),
+      ),
+    );
+    if (ok == true && mounted) Navigator.pop(context, true); // its name or price may have changed: the list reads it again
+  }
+
+  /// A variant with its own price goes back to the family's (VAR-5).
+  Future<void> _followFamily() async {
+    final app = AppScope.of(context);
+    final c = app.session(s);
+    if (c == null) return toast(context, 'Connect to ${s.name} first', error: true);
+    final ok = await guard(context, () async {
+      await c.put('/admin/products/${d.remoteId}/family-own', {'price': false});
+      s.snapshot['families'] = await readFamilies(c);
+      await app.db.saveShop(s);
+      return true;
+    });
+    if (ok != true || !mounted) return;
+    app.pushed(s);
+    toast(context, '${d.product.name} follows the family price again');
+    Navigator.pop(context, true);
+  }
+
+  Widget _variantBanner(KsColors c, ({Map family, Map variant}) v) {
+    final own = v.variant['ownPrice'] == true;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'A variant of '),
+                TextSpan(
+                  text: '${v.family['name']}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: ' · ${(v.variant['values'] as List? ?? const []).join(' · ')}'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Its name, category, unit, supplier and warranty are the family\'s. '
+            '${own ? 'It has its own price (the family\'s is Rs ${v.family['sellingPrice']}).' : 'It sells at the family\'s price; a new price here becomes its own.'}',
+            style: TextStyle(fontSize: 12.5, color: c.mutedForeground),
+          ),
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(onPressed: () => _editFamily(v.family), icon: const Icon(Icons.style_outlined), label: const Text('Edit family')),
+              if (own) TextButton.icon(onPressed: _followFamily, icon: const Icon(Icons.undo_rounded), label: const Text('Follow the family price')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   /// Only the shop's New product page goes on to the next (Quick add has its own scan loop).
   bool get saveNext => isNew && widget.keepDraft;
@@ -329,19 +401,20 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
                   }
                 },
               ),
-            IconButton(
-              tooltip: 'Make a copy (another flavour or size)',
-              icon: const Icon(Icons.copy_all_rounded),
-              onPressed: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ShopProductEditor(
-                    shop: s,
-                    draft: Draft(product: copyAsVariant(form.currentState!.read()), mode: StockMode.none),
+            if (fam == null)
+              IconButton(
+                tooltip: 'Make a copy (another flavour or size)',
+                icon: const Icon(Icons.copy_all_rounded),
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ShopProductEditor(
+                      shop: s,
+                      draft: Draft(product: copyAsVariant(form.currentState!.read()), mode: StockMode.none),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
         body: Narrow(
@@ -361,6 +434,7 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
                     restored = false;
                   }),
                 ),
+              if (fam case final v?) _variantBanner(c, v),
               Wrap(
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -378,6 +452,7 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
                 valueListenable: hiddenFields,
                 builder: (_, hidden, _) => ProductForm(
                   hidden: hidden,
+                  familyLocked: fam != null,
                   key: form,
                   product: d.product,
                   fieldLabels: labels,
@@ -390,11 +465,14 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
               Section(
                 title: 'Supplier',
                 children: [
-                  SupplierField(
-                    value: supplierChoice,
-                    shop: [for (final x in _shopSuppliers) (id: (x['id'] as num).toInt(), name: '${x['name']}')],
-                    catalogue: [for (final x in catalogSuppliers) (uid: x.uid, name: x.name)],
-                    onChanged: (v) => setState(() => supplierChoice = v),
+                  IgnorePointer(
+                    ignoring: fam != null, // the family's (VAR-4)
+                    child: SupplierField(
+                      value: supplierChoice,
+                      shop: [for (final x in _shopSuppliers) (id: (x['id'] as num).toInt(), name: '${x['name']}')],
+                      catalogue: [for (final x in catalogSuppliers) (uid: x.uid, name: x.name)],
+                      onChanged: (v) => setState(() => supplierChoice = v),
+                    ),
                   ),
                 ],
               ),

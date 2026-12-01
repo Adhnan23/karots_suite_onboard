@@ -57,6 +57,25 @@ The app carries only its ID's seed (`lib/lock/app_identity.dart`), never the sec
 - **Quick add** (a shop's first action): scan or search, cost / price / quantity / expiry,
   next. It brings the product's supplier and unit into the shop when they're missing.
 
+## Families (sizes, colours, models)
+
+Onboard and Karots Shelf make a shop's product families as the Suite's back office does (the Suite's
+VAR rules; VAR-24 lets Shelf in). Each variant is a product of its own in the shop.
+
+- **New family** (on a connected shop): name, category, unit, prices, an optional family barcode (one code
+  the maker prints for every variant), then levels (Size, Colour…) and their values. From the second level,
+  **Different for one …?** lets one value of the level before leave a shared value out or have its own (the
+  iPhone has Gold, not Blue). The list below shows every variant it will make. They're made at once, so the
+  shop has to be in reach.
+- **Edit family** (on a family in Products in this shop, or a variant's page): name, prices, barcode, and
+  values or levels added (a new level's first value is what the variants there now have). Removing a value
+  or a level is on the PC.
+- **Products in this shop** folds a family into one card; a variant's page says whose it is, keeps its name,
+  category, unit, supplier and warranty the family's, and offers **Follow the family price** when it has its own.
+- **Quick add**: a family's barcode asks which one.
+- The shop's families come with each pull, in the shop's snapshot: nothing new in the app's database, so an
+  update keeps everything as it was. A Suite from before families gives none, and the rest works as before.
+
 ## Typing prices
 
 - **Markup ×** (Onboard and Shelf): cost × markup = selling price; type the selling price and the

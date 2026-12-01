@@ -9,6 +9,8 @@ import '../sync/push.dart';
 import '../theme/tokens.dart';
 import '../ui/kit.dart';
 import 'shop_product_editor.dart';
+import 'family_screen.dart';
+import '../sync/families.dart';
 
 /// The shop's own products (from its last pull): open one to change it there.
 class ShopProductsScreen extends StatefulWidget {
@@ -33,6 +35,48 @@ class _ShopProductsScreenState extends State<ShopProductsScreen> {
     load();
   }
 
+  Widget _tile(KsColors c, Map<String, Object?> r, {String? family}) {
+    final p = CatalogProduct.fromJson(jsonDecode('${r['json']}') as Map);
+    final short = family != null && p.name.startsWith('$family ') ? p.name.substring(family.length + 1) : p.name;
+    return ListTile(
+      title: Text(short, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(
+        [
+          if (family == null) p.category,
+          if (p.barcode.isNotEmpty) p.barcode,
+          if (r['catalog_uid'] == null) 'not in the catalogue',
+        ].where((x) => x.isNotEmpty).join(' · '),
+      ),
+      trailing: Text(
+        'Rs ${p.selling}',
+        style: TextStyle(fontWeight: FontWeight.w700, color: c.foreground),
+      ),
+      onTap: () async {
+        final ok = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ShopProductEditor(
+              shop: widget.shop,
+              draft: Draft(product: p, remoteId: r['remote_id'] as int),
+            ),
+          ),
+        );
+        if (ok == true) load();
+      },
+    );
+  }
+
+  Future<void> _editFamily(Map f) async {
+    if (!AppScope.of(context).connected(widget.shop)) return toast(context, 'Connect to ${widget.shop.name} first', error: true);
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FamilyScreen(shop: widget.shop, family: f),
+      ),
+    );
+    if (ok == true && mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = KsTokens.of(context);
@@ -41,6 +85,22 @@ class _ShopProductsScreenState extends State<ShopProductsScreen> {
       for (final r in rows)
         if (n.isEmpty || normName('${r['name']}').contains(n) || '${r['barcode']}'.contains(q.trim())) r,
     ];
+    // A family's variants fold into one card (VAR-20), where its first one was.
+    final items = <({Map? family, List<Map<String, Object?>> rows})>[];
+    final at = <int, int>{};
+    for (final r in list) {
+      final f = variantOf(widget.shop, r['remote_id'] as int)?.family;
+      if (f == null) {
+        items.add((family: null, rows: [r]));
+        continue;
+      }
+      final id = (f['id'] as num).toInt();
+      if (at[id] == null) {
+        at[id] = items.length;
+        items.add((family: f, rows: []));
+      }
+      items[at[id]!].rows.add(r);
+    }
     return Scaffold(
       appBar: AppBar(title: Text('${widget.shop.name} · products')),
       body: Column(
@@ -57,37 +117,30 @@ class _ShopProductsScreenState extends State<ShopProductsScreen> {
                 ? const Empty(icon: Icons.download_rounded, title: 'Pull this shop first', sub: 'Its products show here after a pull.')
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    itemCount: list.length,
+                    itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (_, i) {
-                      final r = list[i];
-                      final p = CatalogProduct.fromJson(jsonDecode('${r['json']}') as Map);
+                      final it = items[i];
+                      if (it.family == null) return Card(child: _tile(c, it.rows.single));
+                      final f = it.family!;
                       return Card(
-                        child: ListTile(
-                          title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(
-                            [
-                              p.category,
-                              if (p.barcode.isNotEmpty) p.barcode,
-                              if (r['catalog_uid'] == null) 'not in the catalogue',
-                            ].where((x) => x.isNotEmpty).join(' · '),
-                          ),
+                        child: ExpansionTile(
+                          key: PageStorageKey('f${f['id']}'),
+                          initiallyExpanded: q.trim().isNotEmpty,
+                          title: Text('${f['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('family · ${it.rows.length} variants'),
                           trailing: Text(
-                            'Rs ${p.selling}',
+                            'Rs ${f['sellingPrice']}',
                             style: TextStyle(fontWeight: FontWeight.w700, color: c.foreground),
                           ),
-                          onTap: () async {
-                            final ok = await Navigator.push<bool>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ShopProductEditor(
-                                  shop: widget.shop,
-                                  draft: Draft(product: p, remoteId: r['remote_id'] as int),
-                                ),
-                              ),
-                            );
-                            if (ok == true) load();
-                          },
+                          childrenPadding: const EdgeInsets.only(left: 12, bottom: 8),
+                          children: [
+                            for (final r in it.rows) _tile(c, r, family: '${f['name']}'),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(icon: const Icon(Icons.edit_rounded), label: const Text('Edit family'), onPressed: () => _editFamily(f)),
+                            ),
+                          ],
                         ),
                       );
                     },

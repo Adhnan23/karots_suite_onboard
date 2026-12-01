@@ -26,6 +26,7 @@ class ProductForm extends StatefulWidget {
     this.suppliers,
     this.costCode,
     this.hidden = const {},
+    this.familyLocked = false,
   });
   final CatalogProduct product;
   final List<String> fieldLabels;
@@ -44,6 +45,10 @@ class ProductForm extends StatefulWidget {
 
   /// Fields switched off on this device (optionalFields); kept offstage, never cleared.
   final Set<String> hidden;
+
+  /// A family's variant: its name, category, unit and warranty are the family's
+  /// (VAR-3/4), shown but not changed here.
+  final bool familyLocked;
   @override
   State<ProductForm> createState() => ProductFormState();
 }
@@ -171,8 +176,10 @@ class ProductFormState extends State<ProductForm> {
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: w),
   );
 
+  Widget _lock(Widget w) => widget.familyLocked ? IgnorePointer(child: Opacity(opacity: .55, child: w)) : w;
+
   Widget get wholesaleField => KsField(label: 'Wholesale price', controller: wholesale, kind: FieldKind.number);
-  Widget get warrantyField => KsField(label: 'Warranty months', controller: warranty, kind: FieldKind.number);
+  Widget get warrantyField => _lock(KsField(label: 'Warranty months', controller: warranty, kind: FieldKind.number));
 
   @override
   Widget build(BuildContext context) => Column(
@@ -181,7 +188,7 @@ class ProductFormState extends State<ProductForm> {
       Section(
         title: 'Product',
         children: [
-          KsField(label: 'Name', controller: name, ocr: true),
+          _lock(KsField(label: 'Name', controller: name, ocr: true)),
           const SizedBox(height: 10),
           _opt('Local name', [
             KsField(label: 'Local name', controller: local, ocr: true, helper: 'Sinhala or Tamil, as the shop says it'),
@@ -195,8 +202,8 @@ class ProductFormState extends State<ProductForm> {
             BarcodesEditor(key: extra, codes: p.barcodes),
             const SizedBox(height: 10),
           ]),
-          if (widget.categories != null) ...[CategoryField(controller: category, paths: widget.categories!), const SizedBox(height: 10)],
-          _pick('Unit', unit, widget.units),
+          if (widget.categories != null) ...[_lock(CategoryField(controller: category, paths: widget.categories!)), const SizedBox(height: 10)],
+          _lock(_pick('Unit', unit, widget.units)),
           if (widget.suppliers != null) ...[
             const SizedBox(height: 10),
             SupplierField(value: supplierChoice, shop: const [], catalogue: widget.suppliers!, onChanged: (v) => setState(() => supplierChoice = v)),
