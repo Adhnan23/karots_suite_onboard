@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../input/scan.dart';
 import '../suite/client.dart';
 import '../theme/tokens.dart';
 
@@ -82,7 +85,21 @@ class _ShelfConnectScreenState extends State<ShelfConnectScreen> {
                   TextField(
                     controller: address,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(labelText: 'Shop address', hintText: '192.168.1.10'),
+                    decoration: InputDecoration(
+                      labelText: 'Shop address',
+                      hintText: '192.168.1.10',
+                      // The address's QR on the Suite's Get Karots Shelf card (APP-3).
+                      suffixIcon: Platform.isAndroid
+                          ? IconButton(
+                              tooltip: 'Scan the shop\'s code',
+                              icon: const Icon(Icons.qr_code_scanner_rounded),
+                              onPressed: () async {
+                                final v = await scanBarcode(context);
+                                if (v != null && shopAddressCode(v)) setState(() => address.text = v.trim());
+                              },
+                            )
+                          : null,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -118,4 +135,10 @@ class _ShelfConnectScreenState extends State<ShelfConnectScreen> {
       ),
     );
   }
+}
+
+/// A scanned code that is a shop's address (http(s)://host[:port]), not a product barcode.
+bool shopAddressCode(String v) {
+  final u = Uri.tryParse(v.trim());
+  return u != null && (u.scheme == 'http' || u.scheme == 'https') && u.host.isNotEmpty;
 }
