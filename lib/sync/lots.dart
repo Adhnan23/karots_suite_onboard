@@ -2,21 +2,23 @@ import '../suite/client.dart';
 
 /// One lot (batch) of a product in the shop.
 class Lot {
-  Lot({required this.id, required this.qty, this.expiry = '', this.cost = '', this.price = '', this.source = ''});
-  final int id;
+  Lot({required this.id, required this.qty, this.expiry = '', this.cost = '', this.price = '', this.source = '', this.place = 0});
+  final int id, place; // place: where it is (Suite LOC-2; 0 from an older Suite)
   final String qty, expiry, cost, price, source; // price "" = follows the product
 }
 
 class ProductStock {
-  ProductStock(this.total, this.lots);
+  ProductStock(this.total, this.lots, {this.place = 0});
   final String total;
+  final int place; // the place these lots are in (0 = every place)
   final List<Lot> lots;
 }
 
-/// The product's live lots, as the Suite's Stock page shows them.
-Future<ProductStock> productStock(SuiteClient c, int productId) async {
+/// The product's live lots, as the Suite's Stock page shows them. With [place] (the place the phone works in, Suite
+/// LOC-25) only that place's lots, and the total is theirs.
+Future<ProductStock> productStock(SuiteClient c, int productId, {int place = 0}) async {
   final m = await c.get('/admin/stock/lots/$productId') as Map;
-  return ProductStock('${m['stockQty'] ?? '0'}', [
+  final all = [
     for (final l in (m['lots'] as List? ?? []))
       Lot(
         id: ((l as Map)['id'] as num).toInt(),
@@ -25,8 +27,12 @@ Future<ProductStock> productStock(SuiteClient c, int productId) async {
         cost: '${l['costPrice'] ?? ''}',
         price: '${l['sellingPrice'] ?? ''}',
         source: '${l['source'] ?? ''}',
+        place: (l['placeId'] as num?)?.toInt() ?? 0,
       ),
-  ]);
+  ];
+  if (place <= 0) return ProductStock('${m['stockQty'] ?? '0'}', all);
+  final here = all.where((l) => l.place == place).toList();
+  return ProductStock(_s(here.fold(BigInt.zero, (t, l) => t + _q(l.qty))), here, place: place);
 }
 
 // Quantities to 3 places, exactly (no doubles).
@@ -51,10 +57,17 @@ String _s(BigInt v) {
 Future<void> editLot(SuiteClient c, int productId, ProductStock s, Lot lot, {String? count, String? expiry, String? price}) async {
   if (count != null && _q(count) != _q(lot.qty)) {
     // The stock as it is now (a sale since the page opened changes it).
-    final now = await productStock(c, productId);
+    final now = await productStock(c, productId, place: s.place);
     final live = now.lots.where((l) => l.id == lot.id).firstOrNull ?? lot;
     final total = _q(now.total) - _q(live.qty) + _q(count);
-    await c.post('/admin/stock/adjust', {'productId': productId, 'newQuantity': _s(total), 'batchId': lot.id, 'note': 'Set in Karots Onboard'});
+    // lotCount: the lot's own count, the Suite works out the total (its place's, STK-5); newQuantity for an older Suite.
+    await c.post('/admin/stock/adjust', {
+      'productId': productId,
+      'newQuantity': _s(total),
+      'lotCount': _s(_q(count)),
+      'batchId': lot.id,
+      'note': 'Set in Karots Onboard',
+    });
   }
   if (expiry != null && expiry.trim() != lot.expiry) {
     await c.post('/admin/stock/batches/${lot.id}/expiry', {'expiry': expiry.trim()});

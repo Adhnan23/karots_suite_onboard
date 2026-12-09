@@ -52,8 +52,8 @@ void main() {
     final s = await productStock(SuiteClient(shop.url), 70);
     await editLot(SuiteClient(shop.url), 70, s, s.lots[1], count: '12', expiry: '2028-03-31', price: '26.00');
     expect(sent('/api/v1/admin/stock/adjust'), [
-      {'productId': 70, 'newQuantity': '42', 'batchId': 2, 'note': 'Set in Karots Onboard'},
-    ], reason: 'the product total that leaves this lot at 12');
+      {'productId': 70, 'newQuantity': '42', 'lotCount': '12', 'batchId': 2, 'note': 'Set in Karots Onboard'},
+    ], reason: 'the lot\'s own count, and for an older Suite the product total that leaves this lot at 12');
     expect(sent('/api/v1/admin/stock/batches/2/expiry'), [
       {'expiry': '2028-03-31'},
     ]);
@@ -76,5 +76,23 @@ void main() {
     await editLot(SuiteClient(shop.url), 70, s, s.lots[1], count: '12');
     expect(calls, 1);
     expect(sent('/api/v1/admin/stock/adjust').single['newQuantity'], '37', reason: '45 now, less 20 in this lot, plus 12');
+  });
+
+  test('LOC-25 working in a place: only its lots, and the total is theirs', () async {
+    shop.routes['GET /api/v1/admin/stock/lots/70'] = (_, _) => {
+      'stockQty': '50',
+      'lots': [
+        {'id': 1, 'qtyRemaining': '30', 'expiryDate': '2027-12-31', 'placeId': 1},
+        {'id': 2, 'qtyRemaining': '20', 'expiryDate': '', 'placeId': 2},
+        {'id': 3, 'qtyRemaining': '4.5', 'expiryDate': '2028-01-31', 'placeId': 2},
+      ],
+    };
+    final room = await productStock(SuiteClient(shop.url), 70, place: 2);
+    expect(room.lots.map((l) => l.id), [2, 3]);
+    expect(room.total, '24.5');
+    final floor = await productStock(SuiteClient(shop.url), 70, place: 1);
+    expect((floor.lots.map((l) => l.id).toList(), floor.total), ([1], '30'));
+    final all = await productStock(SuiteClient(shop.url), 70);
+    expect((all.lots.length, all.total), (3, '50'), reason: 'one place in the shop: everything');
   });
 }

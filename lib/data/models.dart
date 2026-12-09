@@ -196,6 +196,15 @@ class Shop {
   /// The shop's places (two or more = the app asks which it works in) and the one picked.
   List<Map> get places => [for (final p in (snapshot['places'] as List? ?? [])) p as Map];
   int get place => (snapshot['place'] as num?)?.toInt() ?? 0;
+
+  /// The place this phone works in when the shop has two or more (the one picked, else where deliveries arrive,
+  /// else the first); 0 with one place or none (everything is there).
+  int get workPlace {
+    final ps = places;
+    if (ps.length < 2) return 0;
+    final here = ps.firstWhere((p) => p['id'] == place, orElse: () => ps.firstWhere((p) => p['receiving'] == true, orElse: () => ps.first));
+    return (here['id'] as num).toInt();
+  }
   bool get viaTailscale {
     final host = Uri.tryParse(address)?.host ?? '';
     return host.endsWith('.ts.net') || RegExp(r'^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.').hasMatch(host);

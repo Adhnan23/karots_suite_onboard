@@ -38,7 +38,7 @@ class _LotsSectionState extends State<LotsSection> {
     final cl = c;
     if (cl == null) return;
     try {
-      final s = await productStock(cl, widget.productId);
+      final s = await productStock(cl, widget.productId, place: widget.shop.workPlace);
       if (mounted) {
         setState(() {
           stock = s;
