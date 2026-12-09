@@ -91,7 +91,8 @@ void main() {
     expect(room.lots.map((l) => l.id), [2, 3]);
     expect(room.total, '24.5');
     final floor = await productStock(SuiteClient(shop.url), 70, place: 1);
-    expect((floor.lots.map((l) => l.id).toList(), floor.total), ([1], '30'));
+    expect(floor.lots.map((l) => l.id), [1]);
+    expect(floor.total, '30');
     final all = await productStock(SuiteClient(shop.url), 70);
     expect((all.lots.length, all.total), (3, '50'), reason: 'one place in the shop: everything');
   });
