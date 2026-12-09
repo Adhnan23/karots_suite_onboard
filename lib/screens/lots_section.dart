@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../input/cost_code.dart';
 import '../input/field_kind.dart';
 import '../input/ks_field.dart';
+import '../input/place_field.dart';
 import '../input/price_fields.dart';
 import '../state.dart';
 import '../suite/client.dart';
@@ -75,7 +76,8 @@ class _LotsSectionState extends State<LotsSection> {
     return true;
   }
 
-  Future<Map<String, String>?> form(String title, {Lot? lot}) => lotForm(context, title, lot: lot, code: codeFor(widget.shop));
+  Future<Map<String, String>?> form(String title, {Lot? lot}) =>
+      lotForm(context, title, lot: lot, code: codeFor(widget.shop), shop: lot == null ? widget.shop : null);
 
   Future<void> add() async {
     final cl = c;
@@ -93,9 +95,11 @@ class _LotsSectionState extends State<LotsSection> {
         cost: v['cost']!.isEmpty ? p.cost : v['cost']!,
         selling: v['price']!.isEmpty ? p.selling : v['price']!,
         wholesale: p.wholesale,
+        place: int.tryParse(v['place'] ?? '') ?? 0,
       ),
     );
     if (ok != null) {
+      if (mounted) AppScope.of(context).db.saveShop(widget.shop); // the place picked stays for the next batch
       if (mounted) AppScope.of(context).pushed(widget.shop);
       if (mounted) toast(context, 'Batch added');
       load();
@@ -111,7 +115,7 @@ class _LotsSectionState extends State<LotsSection> {
       widget.shop,
       widget.productId,
       widget.product,
-      StockBatch(qty: v['qty']!, expiry: v['expiry']!, cost: v['cost']!, selling: v['price']!),
+      StockBatch(qty: v['qty']!, expiry: v['expiry']!, cost: v['cost']!, selling: v['price']!, place: int.tryParse(v['place'] ?? '') ?? 0),
     );
     if (mounted) toast(context, 'Saved to push when ${widget.shop.name} is connected');
   }
@@ -139,7 +143,10 @@ class _LotsSectionState extends State<LotsSection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Connect to ${widget.shop.name} to see and change its batches. A new batch can wait to be pushed.', style: TextStyle(color: k.mutedForeground)),
+          Text(
+            'Connect to ${widget.shop.name} to see and change its batches. A new batch can wait to be pushed.',
+            style: TextStyle(color: k.mutedForeground),
+          ),
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerLeft,
@@ -163,7 +170,7 @@ class _LotsSectionState extends State<LotsSection> {
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 6),
                 child: Text(
-                  '${g.name.isEmpty ? 'Shop' : g.name} · ${g.total}${g.place == widget.shop.workPlace ? ' · working here' : ''}',
+                  '${g.name.isEmpty ? 'Shop' : g.name} · ${g.total}',
                   style: TextStyle(fontWeight: FontWeight.w700, color: k.mutedForeground),
                 ),
               ),
@@ -175,9 +182,16 @@ class _LotsSectionState extends State<LotsSection> {
                   borderRadius: BorderRadius.circular(KsTokens.radiusSm),
                   child: ListTile(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KsTokens.radiusSm)),
-                    title: Text('${l.qty} · ${l.expiry.isEmpty ? 'no expiry' : 'expires ${l.expiry}'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    title: Text(
+                      '${l.qty} · ${l.expiry.isEmpty ? 'no expiry' : 'expires ${l.expiry}'}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Text(
-                      ['cost ${l.cost}', l.price.isEmpty ? 'price follows the product' : 'price ${l.price}', if (l.source.isNotEmpty) l.source].join(' · '),
+                      [
+                        'cost ${l.cost}',
+                        l.price.isEmpty ? 'price follows the product' : 'price ${l.price}',
+                        if (l.source.isNotEmpty) l.source,
+                      ].join(' · '),
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                     onTap: () => edit(l),
@@ -200,7 +214,8 @@ class _LotsSectionState extends State<LotsSection> {
 /// A batch's count, expiry, cost and price. The cost takes the shop's code
 /// letters (Onboard only) and is saved as its number; one it can't read keeps
 /// the dialog open.
-Future<Map<String, String>?> lotForm(BuildContext context, String title, {Lot? lot, CostCode? code}) {
+Future<Map<String, String>?> lotForm(BuildContext context, String title, {Lot? lot, CostCode? code, Shop? shop}) {
+  var place = shop?.workPlace ?? 0;
   final qty = TextEditingController(text: lot?.qty ?? '');
   final expiry = TextEditingController(text: lot?.expiry ?? '');
   final cost = TextEditingController();
@@ -213,6 +228,10 @@ Future<Map<String, String>?> lotForm(BuildContext context, String title, {Lot? l
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (shop != null && shop.places.length > 1) ...[
+              PlaceField(shop: shop, value: place, onChanged: (id) => place = id),
+              const SizedBox(height: 10),
+            ],
             KsField(label: lot == null ? 'Quantity' : 'Count now', controller: qty, kind: FieldKind.number),
             const SizedBox(height: 10),
             KsField(label: 'Expiry', controller: expiry, kind: FieldKind.date),
@@ -228,7 +247,13 @@ Future<Map<String, String>?> lotForm(BuildContext context, String title, {Lot? l
           onPressed: () {
             final c = code?.decode(cost.text);
             if (c?.error != null) return;
-            Navigator.pop(d, {'qty': qty.text.trim(), 'expiry': expiry.text.trim(), 'cost': c?.value ?? cost.text.trim(), 'price': price.text.trim()});
+            Navigator.pop(d, {
+              'qty': qty.text.trim(),
+              'expiry': expiry.text.trim(),
+              'cost': c?.value ?? cost.text.trim(),
+              'price': price.text.trim(),
+              'place': '$place',
+            });
           },
           child: const Text('Save'),
         ),

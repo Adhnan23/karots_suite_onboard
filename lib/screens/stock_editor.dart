@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../input/cost_code.dart';
+import '../data/models.dart';
 import '../input/field_kind.dart';
 import '../input/ks_field.dart';
+import '../input/place_field.dart';
 import '../input/price_fields.dart';
+import '../state.dart';
 import '../sync/push.dart';
 import '../theme/tokens.dart';
 
 /// Old stock: none, one batch, or several batches each with expiry and prices.
 class StockEditor extends StatefulWidget {
-  const StockEditor({super.key, required this.draft, this.code});
+  const StockEditor({super.key, required this.draft, this.code, this.shop});
   final Draft draft;
+
+  /// The shop, for each batch's place when it keeps stock in two or more (Suite LOC-25).
+  final Shop? shop;
 
   /// The shop's cost letters (Onboard only), for the batches' cost boxes.
   final CostCode? code;
@@ -20,12 +26,15 @@ class StockEditor extends StatefulWidget {
 
 class _B {
   _B(StockBatch b)
-    : qty = TextEditingController(text: b.qty),
+    : place = b.place,
+      qty = TextEditingController(text: b.qty),
       expiry = TextEditingController(text: b.expiry),
       cost = TextEditingController(text: b.cost),
       selling = TextEditingController(text: b.selling);
   final TextEditingController qty, expiry, cost, selling;
+  int place;
   StockBatch read(CostCode? code) => StockBatch(
+    place: place,
     qty: qty.text.trim(),
     expiry: expiry.text.trim(),
     cost: code == null ? cost.text.trim() : code.decode(cost.text).value,
@@ -36,8 +45,11 @@ class _B {
 class StockEditorState extends State<StockEditor> {
   late StockMode mode = widget.draft.mode;
   late final rows = [
-    for (final b in widget.draft.batches.isEmpty ? [StockBatch()] : widget.draft.batches) _B(b),
+    for (final b in widget.draft.batches.isEmpty ? [StockBatch(place: here)] : widget.draft.batches) _B(b),
   ];
+
+  /// Where a new batch starts: the place picked last on this phone (0 with one place).
+  int get here => widget.shop?.workPlace ?? 0;
 
   /// Writes the editor's state into the draft; raw keeps cost letters as typed
   /// (a kept draft), else costs are decoded for saving.
@@ -76,7 +88,9 @@ class StockEditorState extends State<StockEditor> {
         ),
         const SizedBox(height: 6),
         Text(
-          mode == StockMode.none ? 'Only the product: stock is counted later at the shop.' : 'Old stock the shop already has: no bill, no money, nothing owed.',
+          mode == StockMode.none
+              ? 'Only the product: stock is counted later at the shop.'
+              : 'Old stock the shop already has: no bill, no money, nothing owed.',
           style: TextStyle(color: c.mutedForeground, fontSize: 13),
         ),
         for (final (i, r) in shown.indexed)
@@ -104,6 +118,17 @@ class StockEditorState extends State<StockEditor> {
                       IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => setState(() => rows.remove(r))),
                   ],
                 ),
+                if (widget.shop != null && widget.shop!.places.length > 1) ...[
+                  const SizedBox(height: 8),
+                  PlaceField(
+                    shop: widget.shop!,
+                    value: r.place,
+                    onChanged: (id) {
+                      setState(() => r.place = id);
+                      AppScope.of(context).db.saveShop(widget.shop!); // the next batch starts here
+                    },
+                  ),
+                ],
                 if (mode == StockMode.several && i > 0) ...[
                   const SizedBox(height: 8),
                   Row(
@@ -127,7 +152,7 @@ class StockEditorState extends State<StockEditor> {
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
               child: OutlinedButton.icon(
-                onPressed: () => setState(() => rows.add(_B(StockBatch()))),
+                onPressed: () => setState(() => rows.add(_B(StockBatch(place: here)))),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Add batch'),
               ),

@@ -94,4 +94,19 @@ void main() {
     expect(g.first.lots.map((l) => l.id), [2, 3]);
     expect(s.byPlace(first: 1).first.name, 'Shop floor');
   });
+
+  test('LOC-25 a batch goes to its own place: the call names it, one without names none', () async {
+    shop.routes['POST /api/v1/admin/inventory/intake/restock'] = (_, _) => {'productId': 70};
+    shop.routes['POST /api/v1/admin/inventory/intake/create'] = (_, _) => {'productId': 71};
+    final c = SuiteClient(shop.url);
+    await c.intakeRestock(70, quantity: '5', place: 2);
+    await c.intakeRestock(70, quantity: '6');
+    await c.intakeCreate({'name': 'Cola'}, quantity: '3', place: 7);
+    final sentTo = [
+      for (final x in shop.calls)
+        if (x.$2.contains('/intake/')) x.$3['x-ks-place'],
+    ];
+    expect(sentTo, ['2', null, '7']);
+  });
 }
+

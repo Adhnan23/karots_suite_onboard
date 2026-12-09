@@ -19,15 +19,17 @@ enum StockMode { none, one, several }
 
 /// One batch of old stock; blank prices follow the product's.
 class StockBatch {
-  StockBatch({this.qty = '', this.expiry = '', this.cost = '', this.selling = '', this.wholesale = ''});
+  StockBatch({this.qty = '', this.expiry = '', this.cost = '', this.selling = '', this.wholesale = '', this.place = 0});
   String qty, expiry, cost, selling, wholesale;
-  Map<String, Object?> toJson() => {'qty': qty, 'expiry': expiry, 'cost': cost, 'selling': selling, 'wholesale': wholesale};
+  int place; // where it goes (Suite LOC-25); 0 = where the shop's deliveries arrive
+  Map<String, Object?> toJson() => {'qty': qty, 'expiry': expiry, 'cost': cost, 'selling': selling, 'wholesale': wholesale, 'place': place};
   factory StockBatch.fromJson(Map m) => StockBatch(
     qty: '${m['qty'] ?? ''}',
     expiry: '${m['expiry'] ?? ''}',
     cost: '${m['cost'] ?? ''}',
     selling: '${m['selling'] ?? ''}',
     wholesale: '${m['wholesale'] ?? ''}',
+    place: (m['place'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -118,7 +120,8 @@ String shopDefaultUnit(Shop s) {
 }
 
 /// A new product for a shop: starts with the shop's default unit.
-CatalogProduct newShopProduct(Shop s, {String name = '', String barcode = ''}) => CatalogProduct(name: name, barcode: barcode, unit: shopDefaultUnit(s));
+CatalogProduct newShopProduct(Shop s, {String name = '', String barcode = ''}) =>
+    CatalogProduct(name: name, barcode: barcode, unit: shopDefaultUnit(s));
 
 /// The shop's id for the unit (by abbreviation); one it hasn't got is made there.
 Future<int> unitIdFor(SuiteClient c, Db db, Shop s, String unit) async {
@@ -288,12 +291,17 @@ Future<PushResult> pushCreate(Db db, SuiteClient c, Shop s, Draft d) async {
   final first = stock.isEmpty ? null : stock.first;
   Map item;
   try {
-    item = await c.intakeCreate(body, quantity: first?.qty ?? '', expiry: first?.expiry ?? '');
+    item = await c.intakeCreate(body, quantity: first?.qty ?? '', expiry: first?.expiry ?? '', place: first?.place ?? 0);
   } on SuiteError catch (e) {
     // A pick saved offline whose item left the shop's copy before it got there: made without the link (CTL-13).
     if (d.catalogueItem == 0 || !e.message.contains('catalogue product')) rethrow;
     d.catalogueItem = 0;
-    item = await c.intakeCreate(await productBody(db, c, s, d, sup), quantity: first?.qty ?? '', expiry: first?.expiry ?? '');
+    item = await c.intakeCreate(
+      await productBody(db, c, s, d, sup),
+      quantity: first?.qty ?? '',
+      expiry: first?.expiry ?? '',
+      place: first?.place ?? 0,
+    );
   }
   final id = (item['productId'] as num).toInt();
   d.remoteId = id;
@@ -341,6 +349,7 @@ Future<PushResult> _batches(SuiteClient c, int id, CatalogProduct p, List<(int, 
         selling: b.selling.isEmpty ? p.selling : b.selling,
         wholesale: b.wholesale.isEmpty ? p.wholesale : b.wholesale,
         supplierId: sup,
+        place: b.place,
       );
     } on SuiteError catch (e) {
       failed.add(FailedBatch(i, b, e.message));
@@ -416,7 +425,8 @@ Future<void> disableInShop(Db db, SuiteClient c, Shop s, int remoteId) async {
 /// Saves the work for when the shop can be reached.
 /// Keeps work for when the shop is in reach; [who] is the Shelf person whose
 /// sign-in will send it ('' in Onboard).
-Future<void> queue(Db db, Shop s, String op, Draft d, {String who = ''}) => db.addPending(PendingOp(shopUid: s.uid, op: op, data: d.toJson(), who: who));
+Future<void> queue(Db db, Shop s, String op, Draft d, {String who = ''}) =>
+    db.addPending(PendingOp(shopUid: s.uid, op: op, data: d.toJson(), who: who));
 
 /// Sends what waited; returns how many are still waiting (each keeps its error).
 Future<int> flushPending(Db db, SuiteClient c, Shop s, {String who = ''}) async {

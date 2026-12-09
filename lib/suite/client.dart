@@ -62,9 +62,10 @@ class SuiteClient {
     if (place > 0) 'X-Ks-Place': '$place',
   };
 
-  Future<http.Response> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
+  Future<http.Response> _send(String method, String path, {Object? body, Map<String, String>? query, int place = 0}) async {
     final uri = Uri.parse('$base/api/v1$path').replace(queryParameters: query);
     final req = http.Request(method, uri)..headers.addAll(_headers);
+    if (place > 0) req.headers['X-Ks-Place'] = '$place'; // this call's own place (a batch's)
     if (body != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
@@ -87,8 +88,8 @@ class SuiteClient {
     return res;
   }
 
-  Future<dynamic> _json(String method, String path, {Object? body, Map<String, String>? query}) async {
-    final res = await _send(method, path, body: body, query: query);
+  Future<dynamic> _json(String method, String path, {Object? body, Map<String, String>? query, int place = 0}) async {
+    final res = await _send(method, path, body: body, query: query, place: place);
     return res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
   }
 
@@ -157,8 +158,9 @@ class SuiteClient {
     }
   }
 
-  Future<String> productsCsv({required bool customFields}) async =>
-      utf8.decode((await _send('GET', '/admin/products/export', query: {'format': 'csv', 'ids': '1', if (customFields) 'extras': 'productplus'})).bodyBytes);
+  Future<String> productsCsv({required bool customFields}) async => utf8.decode(
+    (await _send('GET', '/admin/products/export', query: {'format': 'csv', 'ids': '1', if (customFields) 'extras': 'productplus'})).bodyBytes,
+  );
   Future<String> suppliersCsv() async => utf8.decode((await _send('GET', '/admin/suppliers/export', query: {'format': 'csv'})).bodyBytes);
   Future<Map<int, List<Map>>> allPacks() async {
     final m = await get('/admin/products/packs') as Map;
@@ -187,8 +189,8 @@ class SuiteClient {
   }
 
   /// A new product and its first batch of old stock (no money).
-  Future<Map> intakeCreate(Map product, {String quantity = '', String expiry = ''}) async =>
-      await post('/admin/inventory/intake/create', {'product': product, 'quantity': quantity, 'expiry': expiry}) as Map;
+  Future<Map> intakeCreate(Map product, {String quantity = '', String expiry = '', int place = 0}) async =>
+      await _json('POST', '/admin/inventory/intake/create', body: {'product': product, 'quantity': quantity, 'expiry': expiry}, place: place) as Map;
 
   /// Another batch of old stock with its own expiry and prices.
   Future<Map> intakeRestock(
@@ -199,17 +201,23 @@ class SuiteClient {
     String selling = '',
     String wholesale = '',
     int supplierId = 0,
-  }) async => await post('/admin/inventory/intake/restock', {
-    'productId': productId,
-    'quantity': quantity,
-    'expiry': expiry,
-    'costPrice': cost,
-    'sellingPrice': selling,
-    'wholesalePrice': wholesale,
-    'batchId': 0,
-    'supplierId': supplierId,
-    'scanned': '',
-  }) as Map;
+    int place = 0,
+  }) async => await _json(
+    'POST',
+    '/admin/inventory/intake/restock',
+    place: place,
+    body: {
+      'productId': productId,
+      'quantity': quantity,
+      'expiry': expiry,
+      'costPrice': cost,
+      'sellingPrice': selling,
+      'wholesalePrice': wholesale,
+      'batchId': 0,
+      'supplierId': supplierId,
+      'scanned': '',
+    },
+  ) as Map;
 
   Future<Map> product(int id) async => await get('/admin/products/$id') as Map;
   Future<Map> updateProduct(int id, Map body) async => await put('/admin/products/$id', body) as Map;
@@ -250,4 +258,7 @@ class SuiteClient {
 }
 
 /// What a person is told for the refusals they can do something about.
-const _friendly = {'SHELF_NO_ACCESS': 'Ask the owner to give you Karots Shelf (Users page)', 'PIN_CHANGE_REQUIRED': "Change your PIN on the shop's PC first"};
+const _friendly = {
+  'SHELF_NO_ACCESS': 'Ask the owner to give you Karots Shelf (Users page)',
+  'PIN_CHANGE_REQUIRED': "Change your PIN on the shop's PC first",
+};

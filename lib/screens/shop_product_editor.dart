@@ -487,7 +487,7 @@ class _ShopProductEditorState extends State<ShopProductEditor> with WidgetsBindi
                 const SizedBox(height: 12),
                 Section(
                   title: 'Old stock',
-                  children: [StockEditor(key: stock, draft: d, code: codeFor(s))],
+                  children: [StockEditor(key: stock, draft: d, code: codeFor(s), shop: s)],
                 ),
               ],
             ],
