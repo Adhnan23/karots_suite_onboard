@@ -38,6 +38,10 @@ class SuiteClient {
       _http = client ?? http.Client();
   final String base;
 
+  /// The shop's place this phone works in (its id; 0 = the shop's receiving
+  /// place): counts, put-aways and new stock land there (Suite LOC-25).
+  int place = 0;
+
   /// '' for Onboard, 'shelf' for Karots Shelf (the Suite then treats the
   /// sign-in as the person's, never as their till's device).
   final String app;
@@ -55,6 +59,7 @@ class SuiteClient {
     if (app.isNotEmpty) 'X-Ks-App': app,
     'Accept': 'application/json',
     if (_cookie.isNotEmpty) 'Cookie': _cookie,
+    if (place > 0) 'X-Ks-Place': '$place',
   };
 
   Future<http.Response> _send(String method, String path, {Object? body, Map<String, String>? query}) async {
@@ -139,6 +144,18 @@ class SuiteClient {
   }
 
   // ---- whole-shop reads ----
+
+  /// The places stock can be kept in (an older Suite has none: an empty list).
+  Future<List> places() async {
+    try {
+      return ((await get('/admin/locations') as Map)['places'] as List? ?? [])
+          .where((p) => p is Map && p['active'] != false && p['kind'] != 'transit' && '${p['owner'] ?? ''}'.isEmpty)
+          .toList();
+    } on SuiteError catch (e) {
+      if (e.status == 404 || e.status == 403) return [];
+      rethrow;
+    }
+  }
 
   Future<String> productsCsv({required bool customFields}) async =>
       utf8.decode((await _send('GET', '/admin/products/export', query: {'format': 'csv', 'ids': '1', if (customFields) 'extras': 'productplus'})).bodyBytes);

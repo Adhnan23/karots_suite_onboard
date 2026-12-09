@@ -104,4 +104,27 @@ void main() {
     await SuiteClient(shop.url).signIn('sec', 'AB12CD34');
     expect([for (final c in shop.calls) jsonDecode(c.$4)['pin']].last, '2273');
   });
+
+  test('names the place it works in, and lists the places stock can be kept in (Suite LOC-25)', () async {
+    String? sent;
+    shop.routes = {
+      'GET /api/v1/admin/locations': (r, _) {
+        sent = r.headers.value('x-ks-place');
+        return {
+          'places': [
+            {'id': 1, 'name': 'Shop', 'kind': 'selling', 'active': true, 'owner': ''},
+            {'id': 2, 'name': 'In transit', 'kind': 'transit', 'active': true, 'owner': ''},
+            {'id': 3, 'name': 'Godown', 'kind': 'storeroom', 'active': true, 'owner': ''},
+            {'id': 4, 'name': 'Old room', 'kind': 'storeroom', 'active': false, 'owner': ''},
+          ],
+        };
+      },
+    };
+    final c = SuiteClient(shop.url);
+    expect([for (final p in await c.places()) p['name']], ['Shop', 'Godown']);
+    expect(sent, isNull);
+    c.place = 3;
+    await c.places();
+    expect(sent, '3');
+  });
 }

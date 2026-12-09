@@ -89,7 +89,7 @@ class AppState extends ChangeNotifier {
 
   /// Signs in as the system user; fills the shop's install id the first time.
   Future<SuiteClient> connect(Shop s) async {
-    final c = SuiteClient(s.address);
+    final c = SuiteClient(s.address)..place = s.place;
     final info = await c.loginInfo();
     if (s.installId.isEmpty || s.installId != info.installId) {
       s.installId = info.installId;
@@ -142,7 +142,7 @@ class AppState extends ChangeNotifier {
   /// first, then the pull; a session that ran out signs in again once.
   Future<SuiteClient> connectPerson(Shop s) async {
     final who = person!, pin = personPin!;
-    final c = SuiteClient(s.address, app: 'shelf', device: shelfDevice);
+    final c = SuiteClient(s.address, app: 'shelf', device: shelfDevice)..place = s.place;
     await c.signInPerson(who.phone, pin);
     _sessions[s.uid] = c;
     _live[s.uid] = s;

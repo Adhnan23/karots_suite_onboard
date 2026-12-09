@@ -40,6 +40,8 @@ Future<PullResult> pull(Db db, SuiteClient c, Shop shop, {ValueNotifier<SyncStep
     'alternatives': has('alternatives') && !isShelf ? await c.alternatives() : [], // Shelf has no Alternatives
     'ai': has('aicatalog') ? await c.aiSettings() : {},
     'families': await readFamilies(c), // sizes / colours (VAR-24); none from an older Suite
+    'places': await c.places(), // where stock is kept (Suite LOC); none from an older Suite
+    'place': shop.snapshot['place'], // the place picked on this phone: kept
   };
 
   step?.value = (text: 'Reading products', part: null);

@@ -192,6 +192,10 @@ class Shop {
 
   List<String> get plugins => [for (final p in (snapshot['plugins'] as List? ?? [])) '$p'];
   bool has(String plugin) => plugins.contains(plugin);
+
+  /// The shop's places (two or more = the app asks which it works in) and the one picked.
+  List<Map> get places => [for (final p in (snapshot['places'] as List? ?? [])) p as Map];
+  int get place => (snapshot['place'] as num?)?.toInt() ?? 0;
   bool get viaTailscale {
     final host = Uri.tryParse(address)?.host ?? '';
     return host.endsWith('.ts.net') || RegExp(r'^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.').hasMatch(host);

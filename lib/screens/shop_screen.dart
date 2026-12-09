@@ -65,6 +65,7 @@ class _ShopScreenState extends State<ShopScreen> {
       appBar: AppBar(
         title: Text(s.name),
         actions: [
+          if (s.places.length > 1) _PlaceChip(shop: s, onChanged: () => setState(() {})),
           if (isShelf) ...[
             if (app.person case final p?)
               Center(
@@ -220,6 +221,50 @@ class _ShopScreenState extends State<ShopScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The place this phone works in, with two or more places in the shop: counts,
+/// put-aways and new stock land there (Suite LOC-25). Kept on the phone.
+class _PlaceChip extends StatelessWidget {
+  const _PlaceChip({required this.shop, required this.onChanged});
+  final Shop shop;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final places = shop.places;
+    final here = places.firstWhere((p) => p['id'] == shop.place, orElse: () => places.firstWhere((p) => p['receiving'] == true, orElse: () => places.first));
+    return TextButton.icon(
+      icon: const Icon(Icons.place_outlined, size: 18),
+      label: Text('${here['name']}'),
+      onPressed: () async {
+        final id = await showModalBottomSheet<int>(
+          context: context,
+          builder: (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ListTile(title: Text('Working in', style: TextStyle(fontWeight: FontWeight.w700))),
+                for (final p in places)
+                  ListTile(
+                    title: Text('${p['name']}'),
+                    subtitle: Text('${p['kind']}'),
+                    trailing: p['id'] == here['id'] ? const Icon(Icons.check) : null,
+                    onTap: () => Navigator.pop(ctx, (p['id'] as num).toInt()),
+                  ),
+              ],
+            ),
+          ),
+        );
+        if (id == null) return;
+        shop.snapshot['place'] = id;
+        await app.db.saveShop(shop);
+        app.session(shop)?.place = id;
+        onChanged();
+      },
     );
   }
 }
