@@ -26,7 +26,7 @@ jobs:
       apps: ${{ steps.p.outputs.apps }}
       versions: ${{ steps.p.outputs.versions }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Each app's next build number and version, once, for every job.
       - id: p
         run: |
@@ -61,11 +61,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: version
         run: .github/app-env.sh ${{ matrix.app }} "$BUILD"
       - if: matrix.platform == 'android'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -108,7 +108,7 @@ jobs:
               mv build/linux/x64/release/bundle "karots-$app"
               tar -czf "out/$name.tar.gz" "karots-$app" ;;
           esac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.app }}-${{ matrix.platform }}
           path: out/
@@ -124,10 +124,10 @@ jobs:
       BUILD: ${{ fromJSON(needs.plan.outputs.versions)[matrix.app].build }}
       VERSION: ${{ fromJSON(needs.plan.outputs.versions)[matrix.app].version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: version
         run: .github/app-env.sh ${{ matrix.app }} "$BUILD"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: ${{ matrix.app }}-*
           merge-multiple: true
