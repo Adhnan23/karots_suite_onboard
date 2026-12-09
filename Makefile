@@ -3,8 +3,7 @@
 #   make apk        dist/karots-onboard.apk, dist/karots-shelf.apk
 #   make linux      dist/linux/karots-onboard/, dist/linux/karots-shelf/ (+ .tar.gz each)
 #   make install-linux   launchers with their icons in this PC's app menu (any desktop)
-# Windows can't be built here: push, then GitHub → Actions → Windows build → Artifacts
-# (karots-onboard-windows, karots-shelf-windows).
+# These are this PC's own builds (no self-update). Releases for phones and PCs: GitHub → Actions → Publish apps.
 
 APK := build/app/outputs/flutter-apk
 # Onboard's "New from the Karots catalogue" reads the published catalogue: the suite's UPDATE_BASE_URL/CATALOGUE_DIR

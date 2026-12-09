@@ -13,7 +13,7 @@ shops and to add to or change running ones as their system user.
 - **Catalogue:** search, filter by kind of shop, edit. **New from the Karots catalogue** (☁ on the Catalogue
   page) reads the catalogue published online (the catalogue repo's Publish) and offers only the products you
   haven't got (same words = already here, the catalogue's own rule); you untick any you don't want and press Add.
-  Nothing you have is ever changed. Builds get the address from the suite's `.env` (`make`), the Windows build from
+  Nothing you have is ever changed. Builds get the address from the suite's `.env` (`make`), GitHub's builds from
   the repo secret `KAROTS_CATALOGUE_URL`; without it the button isn't there.
   **Sync with the Catalogue app** (⇄ on the Catalogue page; the catalogue repo's `make app`, by IP / Tailscale and
   its PIN) shows four ticked lists, and nothing moves without a tick: the catalogue's **fixes** to your products
@@ -105,8 +105,9 @@ VAR rules; VAR-24 lets Shelf in). Each variant is a product of its own in the sh
     make linux           # dist/linux/karots-onboard/, karots-shelf/ (+ .tar.gz)
     make install-linux   # both in this PC's app menu with their icons (Wayland needs the launcher)
 
-Windows: push, then GitHub → Actions → Windows build → Artifacts (karots-onboard-windows,
-karots-shelf-windows). Karots Shelf on a desktop is built with `KS_SHELF=1` and
+Releases: GitHub → Actions → **Publish apps** → Run workflow (Shelf, Onboard or both) builds Android, Windows and
+Linux, bumps the build number and uploads them to R2 with `latest.json`; the apps update from it and Karots Suite's
+Get Karots Shelf card links it (secrets listed at the top of `.github/workflows/publish.yml`). Karots Shelf on a desktop is built with `KS_SHELF=1` and
 `-t lib/main_shelf.dart`: its own name, id, green icon and data folder, so both live on one PC.
 
 The same code builds a second Android app, **Karots Suite Shelf** (home screen: Karots Shelf), for a
