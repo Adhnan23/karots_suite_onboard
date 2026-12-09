@@ -11,6 +11,7 @@ import 'screens/shop_actions.dart';
 import 'settings/secure.dart';
 import 'theme/app_theme.dart';
 import 'theme/mode.dart';
+import 'update/update_banner.dart';
 
 void main() {
   registerShopActions();
@@ -59,6 +60,6 @@ Widget buildApp({required AppState? app, required Widget home, ThemeMode mode = 
       theme: ksTheme(Brightness.light, fonts: fonts),
       darkTheme: ksTheme(Brightness.dark, fonts: fonts),
       themeMode: mode,
-      builder: (context, child) => app == null ? child! : AppScope(state: app, child: child!),
+      builder: (context, child) => UpdateBanner(child: app == null ? child! : AppScope(state: app, child: child!)),
       home: home,
     );

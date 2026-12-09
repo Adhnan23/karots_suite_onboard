@@ -54,6 +54,7 @@ dependencies:
   convert: ^3.1.2
   cryptography: ^2.9.0
   url_launcher: ^6.3.3
+  ota_update: ^7.1.0
 
 dev_dependencies:
   flutter_test:
