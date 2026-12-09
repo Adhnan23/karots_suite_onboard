@@ -38,7 +38,7 @@ class _LotsSectionState extends State<LotsSection> {
     final cl = c;
     if (cl == null) return;
     try {
-      final s = await productStock(cl, widget.productId, place: widget.shop.workPlace);
+      final s = await productStock(cl, widget.productId);
       if (mounted) {
         setState(() {
           stock = s;
@@ -157,23 +157,34 @@ class _LotsSectionState extends State<LotsSection> {
         if (s != null) ...[
           Text('${s.total} in stock · ${s.lots.length} batch${s.lots.length == 1 ? '' : 'es'}', style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
-          for (final l in s.lots)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Material(
-                color: k.muted,
-                borderRadius: BorderRadius.circular(KsTokens.radiusSm),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KsTokens.radiusSm)),
-                  title: Text('${l.qty} · ${l.expiry.isEmpty ? 'no expiry' : 'expires ${l.expiry}'}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(
-                    ['cost ${l.cost}', l.price.isEmpty ? 'price follows the product' : 'price ${l.price}', if (l.source.isNotEmpty) l.source].join(' · '),
-                  ),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => edit(l),
+          for (final g in s.byPlace(first: widget.shop.workPlace)) ...[
+            // Place by place when the shop keeps stock in more than one (Suite LOC-25).
+            if (widget.shop.places.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 6),
+                child: Text(
+                  '${g.name.isEmpty ? 'Shop' : g.name} · ${g.total}${g.place == widget.shop.workPlace ? ' · working here' : ''}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: k.mutedForeground),
                 ),
               ),
-            ),
+            for (final l in g.lots)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: k.muted,
+                  borderRadius: BorderRadius.circular(KsTokens.radiusSm),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(KsTokens.radiusSm)),
+                    title: Text('${l.qty} · ${l.expiry.isEmpty ? 'no expiry' : 'expires ${l.expiry}'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      ['cost ${l.cost}', l.price.isEmpty ? 'price follows the product' : 'price ${l.price}', if (l.source.isNotEmpty) l.source].join(' · '),
+                    ),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => edit(l),
+                  ),
+                ),
+              ),
+          ],
           Text('A count changed here is booked as a stock correction, as on the shop\'s Stock page.', style: TextStyle(color: k.faint, fontSize: 12)),
         ],
         const SizedBox(height: 10),

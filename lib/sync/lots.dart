@@ -2,21 +2,45 @@ import '../suite/client.dart';
 
 /// One lot (batch) of a product in the shop.
 class Lot {
-  Lot({required this.id, required this.qty, this.expiry = '', this.cost = '', this.price = '', this.source = '', this.place = 0});
+  Lot({
+    required this.id,
+    required this.qty,
+    this.expiry = '',
+    this.cost = '',
+    this.price = '',
+    this.source = '',
+    this.place = 0,
+    this.placeName = '',
+  });
   final int id, place; // place: where it is (Suite LOC-2; 0 from an older Suite)
-  final String qty, expiry, cost, price, source; // price "" = follows the product
+  final String qty, expiry, cost, price, source, placeName; // price "" = follows the product
 }
 
 class ProductStock {
-  ProductStock(this.total, this.lots, {this.place = 0});
-  final String total;
-  final int place; // the place these lots are in (0 = every place)
+  ProductStock(this.total, this.lots);
+  final String total; // every place's
   final List<Lot> lots;
+
+  /// The lots place by place (Suite LOC-25), [first] (the place the phone works in) at the top, each with its total.
+  List<({int place, String name, String total, List<Lot> lots})> byPlace({int first = 0}) {
+    final order = <int>[if (lots.any((l) => l.place == first)) first];
+    for (final l in lots) {
+      if (!order.contains(l.place)) order.add(l.place);
+    }
+    return [
+      for (final p in order)
+        (
+          place: p,
+          name: lots.firstWhere((l) => l.place == p).placeName,
+          total: _s(lots.where((l) => l.place == p).fold(BigInt.zero, (t, l) => t + _q(l.qty))),
+          lots: lots.where((l) => l.place == p).toList(),
+        ),
+    ];
+  }
 }
 
-/// The product's live lots, as the Suite's Stock page shows them. With [place] (the place the phone works in, Suite
-/// LOC-25) only that place's lots, and the total is theirs.
-Future<ProductStock> productStock(SuiteClient c, int productId, {int place = 0}) async {
+/// The product's live lots in every place, as the Suite's Stock page shows them; the total is every place's.
+Future<ProductStock> productStock(SuiteClient c, int productId) async {
   final m = await c.get('/admin/stock/lots/$productId') as Map;
   final all = [
     for (final l in (m['lots'] as List? ?? []))
@@ -28,11 +52,12 @@ Future<ProductStock> productStock(SuiteClient c, int productId, {int place = 0})
         price: '${l['sellingPrice'] ?? ''}',
         source: '${l['source'] ?? ''}',
         place: (l['placeId'] as num?)?.toInt() ?? 0,
+        placeName: '${l['place'] ?? ''}',
       ),
   ];
-  if (place <= 0) return ProductStock('${m['stockQty'] ?? '0'}', all);
-  final here = all.where((l) => l.place == place).toList();
-  return ProductStock(_s(here.fold(BigInt.zero, (t, l) => t + _q(l.qty))), here, place: place);
+  // With places the shop's stockQty is the phone's place only: the total is every lot's.
+  final placed = all.any((l) => l.place > 0);
+  return ProductStock(placed ? _s(all.fold(BigInt.zero, (t, l) => t + _q(l.qty))) : '${m['stockQty'] ?? '0'}', all);
 }
 
 // Quantities to 3 places, exactly (no doubles).
@@ -48,16 +73,25 @@ BigInt _q(String s) {
 String _s(BigInt v) {
   final neg = v.isNegative;
   final a = v.abs();
-  final whole = a ~/ BigInt.from(1000), frac = (a % BigInt.from(1000)).toString().padLeft(3, '0').replaceAll(RegExp(r'0+$'), '');
+  final whole = a ~/ BigInt.from(1000),
+      frac = (a % BigInt.from(1000)).toString().padLeft(3, '0').replaceAll(RegExp(r'0+$'), '');
   return '${neg ? '-' : ''}$whole${frac.isEmpty ? '' : '.$frac'}';
 }
 
 /// Changes one lot: its count (booked as a stock correction on that lot, like
 /// the Suite's Set count), its expiry and its price. Only what changed is sent.
-Future<void> editLot(SuiteClient c, int productId, ProductStock s, Lot lot, {String? count, String? expiry, String? price}) async {
+Future<void> editLot(
+  SuiteClient c,
+  int productId,
+  ProductStock s,
+  Lot lot, {
+  String? count,
+  String? expiry,
+  String? price,
+}) async {
   if (count != null && _q(count) != _q(lot.qty)) {
     // The stock as it is now (a sale since the page opened changes it).
-    final now = await productStock(c, productId, place: s.place);
+    final now = await productStock(c, productId);
     final live = now.lots.where((l) => l.id == lot.id).firstOrNull ?? lot;
     final total = _q(now.total) - _q(live.qty) + _q(count);
     // lotCount: the lot's own count, the Suite works out the total (its place's, STK-5); newQuantity for an older Suite.

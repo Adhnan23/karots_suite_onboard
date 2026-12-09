@@ -78,22 +78,20 @@ void main() {
     expect(sent('/api/v1/admin/stock/adjust').single['newQuantity'], '37', reason: '45 now, less 20 in this lot, plus 12');
   });
 
-  test('LOC-25 working in a place: only its lots, and the total is theirs', () async {
+  test('LOC-25 every place\'s lots, place by place, the working place first, each with its total', () async {
     shop.routes['GET /api/v1/admin/stock/lots/70'] = (_, _) => {
-      'stockQty': '50',
+      'stockQty': '30', // the phone's place only
       'lots': [
-        {'id': 1, 'qtyRemaining': '30', 'expiryDate': '2027-12-31', 'placeId': 1},
-        {'id': 2, 'qtyRemaining': '20', 'expiryDate': '', 'placeId': 2},
-        {'id': 3, 'qtyRemaining': '4.5', 'expiryDate': '2028-01-31', 'placeId': 2},
+        {'id': 1, 'qtyRemaining': '30', 'expiryDate': '2027-12-31', 'placeId': 1, 'place': 'Shop floor'},
+        {'id': 2, 'qtyRemaining': '20', 'expiryDate': '', 'placeId': 2, 'place': 'Back room'},
+        {'id': 3, 'qtyRemaining': '4.5', 'expiryDate': '2028-01-31', 'placeId': 2, 'place': 'Back room'},
       ],
     };
-    final room = await productStock(SuiteClient(shop.url), 70, place: 2);
-    expect(room.lots.map((l) => l.id), [2, 3]);
-    expect(room.total, '24.5');
-    final floor = await productStock(SuiteClient(shop.url), 70, place: 1);
-    expect(floor.lots.map((l) => l.id), [1]);
-    expect(floor.total, '30');
-    final all = await productStock(SuiteClient(shop.url), 70);
-    expect((all.lots.length, all.total), (3, '50'), reason: 'one place in the shop: everything');
+    final s = await productStock(SuiteClient(shop.url), 70);
+    expect(s.total, '54.5', reason: 'every place');
+    final g = s.byPlace(first: 2);
+    expect(g.map((p) => (p.place, p.name, p.total)), [(2, 'Back room', '24.5'), (1, 'Shop floor', '30')]);
+    expect(g.first.lots.map((l) => l.id), [2, 3]);
+    expect(s.byPlace(first: 1).first.name, 'Shop floor');
   });
 }
